@@ -72,7 +72,7 @@ services:
   # TURN relay (coturn). Host networking: the relay needs a large UDP port
   # range and must see real client addresses.
   coturn:
-    image: coturn/coturn:4.6
+    image: coturn/coturn:4.14
     depends_on:
       init:
         condition: service_completed_successfully

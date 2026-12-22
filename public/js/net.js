@@ -2,7 +2,7 @@
 // One WebSocket to the signaling server with automatic reconnect.
 // After a drop we resume the same session (same userId / channel) with the
 // reconnect token; the server keeps us for a grace period.
-// Depends on: shared.js, config.js
+// Depends on: shared.js, config.js, storage.js
 
 let ws = null;
 let _onMessage = null;
@@ -55,6 +55,7 @@ function hasReconnectInfo() {
 }
 
 function relayPreference() {
+  if (loadRoomMemory(_target.serverName).relay) return true;
   try { return localStorage.getItem(LS_RELAY_ONLY) === '1'; } catch { return false; }
 }
 
@@ -70,7 +71,7 @@ function buildJoinMessage() {
   const msg = { type: 'join-server', serverName: _target.serverName, username: _target.username,
                 relayOnly: relayPreference() };
   if (_target.password) msg.password = _target.password;
-  if (_target.createRelayOnly) msg.createRelayOnly = true;
+  if (loadRoomMemory(_target.serverName).relay) msg.createRelayOnly = true;
   const avatar = localStorage.getItem('ezspeak_avatar');
   if (avatar) msg.avatar = avatar;
   return msg;
@@ -162,10 +163,10 @@ function attemptReconnect() { reconnectNow(); }
 
 // ── Public API ──────────────────────────────────────────────────────────────
 
-function connectWebSocket(serverName, username, password, onMessage, { createRelayOnly = false } = {}) {
+function connectWebSocket(serverName, username, password, onMessage) {
   _onMessage = onMessage;
   _intentionalClose = false;
-  _target = { serverName, username, password, createRelayOnly };
+  _target = { serverName, username, password };
   stopReconnect();
   if (!hasReconnectInfo() || reconnectServerName !== serverName) loadStoredReconnectInfo(serverName);
   openSocket();

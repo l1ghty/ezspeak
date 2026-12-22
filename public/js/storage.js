@@ -61,8 +61,20 @@ function formatTimeAgo(timestamp) {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-function escapeHtml(str) {
-  const d = document.createElement('div');
-  d.textContent = str;
-  return d.innerHTML;
+// --- per-tab room memory -----------------------------------------------------
+// A room vanishes when its last user leaves, and a reload is enough for that.
+// Remember how this tab got in, so re-creating it doesn't silently drop the
+// password or the relay.
+// relay: 'asked' (this user chose it) | 'room' (the room was relay-only)
+
+function loadRoomMemory(name) {
+  try { return JSON.parse(sessionStorage.getItem(SS_ROOM + name)) || {}; } catch { return {}; }
+}
+
+function saveRoomMemory(name, patch) {
+  try { sessionStorage.setItem(SS_ROOM + name, JSON.stringify({ ...loadRoomMemory(name), ...patch })); } catch { /* ignore */ }
+}
+
+function forgetRoomMemory(name) {
+  try { sessionStorage.removeItem(SS_ROOM + name); } catch { /* ignore */ }
 }

@@ -9,6 +9,7 @@ const joinForm          = document.getElementById('join-form');
 const usernameInput     = document.getElementById('username-input');
 const serverInput       = document.getElementById('server-input');
 const pwLanding         = document.getElementById('password-input-landing');
+const relayCreateCheck  = document.getElementById('relay-create-check');
 const serverNameDisplay = document.getElementById('server-name-display');
 const shareBtn         = document.getElementById('share-btn');
 const shareModal       = document.getElementById('share-modal');
@@ -304,8 +305,7 @@ document.getElementById('audio-unblock-btn')?.addEventListener('click', async ()
 
 const NETWORK_WARNING_COOLDOWN = 5 * 60 * 1000;
 let networkWarningShownAt = 0;
-let createRelayOnlyRequested = false;   // page opened via "Create relay room"
-let relayRoomNotice = null;              // 'created' | 'existing' → shown after joining a channel
+let relayRoomNotice = null;              // 'created' | 'not-relayed' → shown after joining a channel
 
 onConnectivityProblem(({ peerId, relayOnly }) => {
   if (!serverState || !isWebSocketOpen()) return;         // our own outage, not the network
@@ -319,6 +319,8 @@ onConnectivityProblem(({ peerId, relayOnly }) => {
 // Leave this room and open a fresh one that never uses direct connections.
 function createRelayRoom() {
   const name = relayRoomName(serverName);
+  // The new room must not be easier to get into than the one we leave.
+  if (serverState?.hasPassword && serverPassword) saveRoomMemory(name, { password: serverPassword });
   sendWs({ type: 'disconnect' });
   cleanupAll();
   window.location.href = `/server/${encodeURIComponent(name)}?relay=1`;
@@ -339,9 +341,9 @@ if (pathMatch) {
   updatePageTitle();
   const params = new URLSearchParams(window.location.search);
   username = params.get('username') || loadSavedUsername();
-  serverPassword = sessionStorage.getItem(SS_PASSWORD) || '';
+  serverPassword = sessionStorage.getItem(SS_PASSWORD) || loadRoomMemory(serverName).password || '';
   sessionStorage.removeItem(SS_PASSWORD);
-  createRelayOnlyRequested = params.get('relay') === '1';
+  if (params.get('relay') === '1') saveRoomMemory(serverName, { relay: 'asked' });
   // Keep the address bar clean: the flag only matters for this first join.
   if (params.has('relay')) {
     params.delete('relay');
@@ -369,7 +371,8 @@ function showServerPage() {
   serverNameDisplay.textContent = serverName;
   if (!username) username = loadSavedUsername();
   requestWakeLock();
-  connectWebSocket(serverName, username, serverPassword, handleSignaling, { createRelayOnly: createRelayOnlyRequested });
+  setRtcPolicy({ relayRequested: loadRoomMemory(serverName).relay === 'asked' });
+  connectWebSocket(serverName, username, serverPassword, handleSignaling);
 }
 
 function navigateToServer(name) {
@@ -381,8 +384,23 @@ function navigateToServer(name) {
 
 function applyServerSettings(msg) {
   if (!serverState) return;
+  const wasRelay = !!serverState.forceRelay;
   for (const k of ['hasPassword', 'relayOnly', 'forceRelay', 'relayAvailable', 'maxUsers', 'maxUsersPerChannel', 'limits']) {
     if (msg[k] !== undefined) serverState[k] = msg[k];
+  }
+  if (serverState.relayOnly) {
+    if (!loadRoomMemory(serverName).relay) saveRoomMemory(serverName, { relay: 'room' });
+  } else if (wasRelay && !serverState.forceRelay) {
+    // The admin switched relay mode off. Someone who asked for it keeps it,
+    // unless they are that admin.
+    if (isCreator || loadRoomMemory(serverName).relay !== 'asked') {
+      saveRoomMemory(serverName, { relay: false });
+      setRtcPolicy({ relayRequested: false });
+      sendWs({ type: 'set-privacy', relayOnly: localRelayPreference() });
+      if (!localRelayPreference()) {
+        addChatMessage(null, null, '⚠️ Relay mode was turned off: voice now goes directly between users, so others can see your IP address. To keep yours hidden, use ⚙️ Settings.', Date.now(), true);
+      }
+    }
   }
   setRtcPolicy({ forceRelay: !!serverState.forceRelay });
   updatePrivacyBadge();
@@ -444,7 +462,10 @@ function handleSignaling(msg) {
       saveUsername(username);
       saveRecentServer(serverName, msg.hasPassword);
       if (msg.reconnectToken) saveReconnectInfo(serverName, userId, username, serverPassword, msg.reconnectToken);
-      setRtcPolicy({ iceServers: msg.iceServers, forceRelay: !!msg.forceRelay });
+      const memory = loadRoomMemory(serverName);
+      if (msg.relayOnly && !memory.relay) saveRoomMemory(serverName, { relay: 'room' });
+      saveRoomMemory(serverName, { password: msg.hasPassword ? serverPassword : '' });
+      setRtcPolicy({ iceServers: msg.iceServers, forceRelay: !!msg.forceRelay, relayRequested: !!memory.relay });
       scheduleIceRefresh(msg.iceTtlSec);
       updatePrivacyBadge();
       renderChannels(msg.channels);
@@ -456,9 +477,9 @@ function handleSignaling(msg) {
       if (isNetworkWarningOpen() && document.getElementById('network-warning-modal').dataset.kind === 'signaling-blocked') {
         hideNetworkWarning();   // it worked after all
       }
-      if (createRelayOnlyRequested && !msg.reconnected) {
-        createRelayOnlyRequested = false;
-        relayRoomNotice = (msg.createdServer && msg.relayOnly) ? 'created' : (msg.relayOnly ? null : 'existing');
+      if (memory.relay && !msg.reconnected) {
+        if (msg.createdServer && msg.relayOnly) relayRoomNotice = 'created';
+        else if (!msg.forceRelay) relayRoomNotice = 'not-relayed';
       }
 
       if (msg.reconnected) {
@@ -491,6 +512,7 @@ function handleSignaling(msg) {
     }
 
     case 'password-required':
+      saveRoomMemory(serverName, { password: '' });
       setConnectionStatus('disconnected', 'Password required');
       closeWs();
       showPasswordModal();
@@ -506,6 +528,7 @@ function handleSignaling(msg) {
       stopKeepAlive();
       clearTimeout(iceRefreshTimer);
       cleanupAll();
+      forgetRoomMemory(serverName);
       showAlert('You were removed from this server by its admin.').then(() => { window.location.href = '/'; });
       break;
 
@@ -565,6 +588,7 @@ function handleSignaling(msg) {
     case 'password-updated':
       if (serverState) {
         serverState.hasPassword = msg.hasPassword;
+        if (!msg.hasPassword) saveRoomMemory(serverName, { password: '' });
         updateRecentServerPassword(serverName, msg.hasPassword);
       }
       break;
@@ -623,8 +647,8 @@ function handleSignaling(msg) {
       if (relayRoomNotice === 'created') {
         addChatMessage(null, null, '🛡️ Relay room created: voice goes through the relay server, so it works through firewalls and nobody sees anyone\'s IP. Share this room\'s link with the others.', Date.now(), true);
         openShareModal();
-      } else if (relayRoomNotice === 'existing') {
-        addChatMessage(null, null, '⚠️ A room with this name already existed and is not relay-only.', Date.now(), true);
+      } else if (relayRoomNotice === 'not-relayed') {
+        addChatMessage(null, null, '⚠️ This room already exists and is not relay-only. Your own voice still goes through the relay, so your IP stays hidden; other members connect directly to each other.', Date.now(), true);
       }
       relayRoomNotice = null;
       renderChannelUsers(msg.channelName);
@@ -746,6 +770,7 @@ function handleSignaling(msg) {
           msg.code === 'BANNED' || msg.code === 'TOO_MANY_ATTEMPTS' ||
           (msg.code === 'RELAY_UNAVAILABLE' && !serverState)) {
         closeWs();
+        if (msg.code === 'RELAY_UNAVAILABLE') forgetRoomMemory(serverName);
         setConnectionStatus('disconnected', 'Could not join');
         showAlert(msg.message).then(() => { window.location.href = '/'; });
         break;
@@ -782,6 +807,7 @@ async function leaveServer() {
   // Notify server we're leaving intentionally — no grace period
   sendWs({ type: 'disconnect' });
   cleanupAll();
+  forgetRoomMemory(serverName);
   window.location.href = '/';
 }
 
@@ -1122,8 +1148,26 @@ joinForm.addEventListener('submit', (e) => {
   if (!name || !server) return;
   saveUsername(name);
   if (pw) sessionStorage.setItem(SS_PASSWORD, pw);
+  // What was typed here replaces whatever this tab remembered about the room.
+  forgetRoomMemory(server);
+  if (relayCreateCheck.checked && !relayCreateCheck.disabled) saveRoomMemory(server, { relay: 'asked' });
   navigateToServer(server);
 });
+
+(function initRelayOption() {
+  const state = relayCreateCheck.dataset.relay;
+  const hint = document.getElementById('relay-create-hint');
+  if (state === 'forced') {
+    relayCreateCheck.checked = relayCreateCheck.disabled = true;
+    hint.textContent = 'This host relays all voice, so IPs are hidden in every room.';
+  } else if (state === 'unavailable') {
+    relayCreateCheck.checked = false;
+    relayCreateCheck.disabled = true;
+    hint.textContent = 'Not available: this host has no relay (TURN) server.';
+  } else {
+    hint.textContent = 'Voice goes through this host\'s relay. If the room already exists without it, only your own connection is relayed.';
+  }
+})();
 
 recentBtnLanding.addEventListener('click', showRecentModal);
 recentBtnSidebar.addEventListener('click', showRecentModal);
@@ -1158,6 +1202,10 @@ setPwForm.addEventListener('submit', (e) => {
   const removePw = document.getElementById('remove-pw-check').checked;
   if (removePw) sendWs({ type: 'set-password', password: null });
   else if (pw) sendWs({ type: 'set-password', password: pw });
+  if (removePw || pw) {
+    serverPassword = removePw ? '' : pw;
+    saveRoomMemory(serverName, { password: serverPassword });
+  }
 
   const settings = {};
   const maxUsers = parseInt(document.getElementById('max-users-input').value, 10);

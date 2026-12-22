@@ -147,7 +147,7 @@ function setRelayPreference(on) {
     if (on) localStorage.setItem(LS_RELAY_ONLY, '1');
     else localStorage.removeItem(LS_RELAY_ONLY);
   } catch (e) { /* ignore */ }
-  if (typeof sendWs === 'function') sendWs({ type: 'set-privacy', relayOnly: on });
+  if (typeof sendWs === 'function') sendWs({ type: 'set-privacy', relayOnly: on || rtcRelayRequested });
   // Rebuild connections with the new ICE policy (no-op when not in a call)
   if (typeof setRtcPolicy === 'function') setRtcPolicy({});
   if (typeof updatePrivacyBadge === 'function') updatePrivacyBadge();
@@ -161,6 +161,8 @@ function updateRelayHint() {
   const inServer = typeof serverState !== 'undefined' && serverState;
   if (inServer && serverState.forceRelay) {
     hint.textContent = '✅ This server already relays all voice — every user\'s IP is hidden.';
+  } else if (inServer && rtcRelayRequested) {
+    hint.textContent = '✅ You chose a relay room, so your voice is relayed here even with this off.';
   } else if (inServer && !serverState.relayAvailable && box.checked) {
     hint.textContent = '⚠️ This host has no TURN relay configured, so with this on voice cannot connect here.';
   } else {

@@ -127,3 +127,8 @@ test('relayRoomName derives a short, unique relay room name', () => {
   assert.match(S.relayRoomName('', 32, r), /^room-relay-/);
   assert.notEqual(S.relayRoomName('a'), S.relayRoomName('a'));
 });
+
+test('escapeHtml is safe inside quoted attributes too', () => {
+  assert.strictEqual(S.escapeHtml(`a"b'c<d>&`), 'a&quot;b&#39;c&lt;d&gt;&amp;');
+  assert.strictEqual(S.escapeHtml(undefined), '');
+});

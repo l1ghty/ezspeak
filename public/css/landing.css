@@ -1,13 +1,16 @@
 /* ── Landing Page ──────────────────────────────────────── */
 
+/* margin:auto on the card (not align-items) so a short screen can still
+   scroll to the top of it. */
 #landing-page {
   display: flex;
-  align-items: center;
-  justify-content: center;
   height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
 }
 
 .landing-card {
+  margin: auto;
   background: var(--glass-bg);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -69,6 +72,9 @@
   font-size: 11px;
 }
 .field input { width: 100%; }
+
+#join-form .check-row { text-align: left; }
+#join-form .settings-hint { text-align: left; margin-bottom: 8px; }
 
 #join-form .btn-primary {
   width: 100%;

@@ -45,13 +45,15 @@ test('coturn.sh: secure defaults', () => {
   const { status, args } = coturnArgs();
   assert.equal(status, 0);
   for (const a of ['--use-auth-secret', '--static-auth-secret=S3CRET', '--listening-port=3478',
-                   '--min-port=49160', '--max-port=49200', '--no-cli', '--no-tls', '--fingerprint',
+                   '--min-port=49160', '--max-port=49200', '--no-tls', '--fingerprint',
                    '--no-tcp-relay', '--user-quota=30', '--max-bps=500000', '--no-software-attribute']) {
     assert.ok(args.includes(a), `missing ${a}`);
   }
   assert.ok(args.includes('--denied-peer-ip=192.168.0.0-192.168.255.255'));
   assert.ok(args.includes('--denied-peer-ip=127.0.0.0-127.255.255.255'));
   assert.ok(args.includes('--denied-peer-ip=169.254.0.0-169.254.255.255'), 'cloud metadata blocked');
+  assert.ok(args.includes('--denied-peer-ip=::ffff:0.0.0.0-::ffff:255.255.255.255'), 'IPv4-mapped IPv6 blocked');
+  assert.ok(!args.includes('--cli'), 'coturn admin console stays off');
   assert.ok(!args.includes('--allow-loopback-peers'));
   assert.ok(!args.some(a => a.startsWith('--external-ip')));
 });

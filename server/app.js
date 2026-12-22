@@ -62,8 +62,11 @@ function createApp(config, { log = console } = {}) {
   if (config.trustProxy) app.set('trust proxy', config.trustProxy);
   app.disable('x-powered-by');
 
+  // Lets the landing page offer (or grey out) the relay room option.
+  const relayState = !config.ice.relayAvailable ? 'unavailable' : config.ice.forceRelay ? 'forced' : 'available';
   const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8')
-    .replace('{{BUILD_TIME}}', () => 'build-date: ' + readBuildTime());
+    .replace('{{BUILD_TIME}}', () => 'build-date: ' + readBuildTime())
+    .replace('{{RELAY_STATE}}', () => relayState);
 
   function renderIndex(req, title, desc, pageUrl) {
     const baseUrl = `${req.protocol}://${req.get('host')}`;

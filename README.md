@@ -77,11 +77,14 @@ All settings are environment variables (see `server/config.js`).
 
 By default voice is peer-to-peer, which means everybody in a channel can see everybody else's IP address (that's how WebRTC works). ezspeak can route media through a TURN relay instead, so users only ever see the relay's address:
 
+- **On create** — tick 🛡️ *Relay room* on the start page. A new room is created relay-only. If the room already exists without relay mode, only your own connection is relayed and you're told so. The box is greyed out on hosts without TURN.
 - **Per user** — ⚙️ Settings → *Hide my IP address*. Your browser only uses relay candidates and the server strips anything else you send.
 - **Per server** — the creator opens 🛠️ *Server settings* → *Hide everyone's IP*. Applies to every member of that server.
 - **Whole host** — `FORCE_RELAY=true`.
 
-In relay mode the client only gathers TURN relay candidates (`iceTransportPolicy: 'relay'`), and the signaling server additionally drops every non-relay ICE candidate, blanks the related address (`raddr`) of relay candidates and the connection addresses in SDP before forwarding. The mode needs a TURN server; if none is configured the server refuses to enable it for a server, and a user who turned it on personally gets a clear warning instead of silently falling back to a direct connection. A 🛡️ badge in the channel header shows when relay mode is active.
+In relay mode the client only gathers TURN relay candidates (`iceTransportPolicy: 'relay'`), and the signaling server additionally drops every non-relay ICE candidate, blanks the related address (`raddr`) of relay candidates and the connection addresses in SDP before forwarding. The mode needs a TURN server; if none is configured the server refuses to enable it for a server, and a user who turned it on personally gets a clear warning instead of silently falling back to a direct connection. A 🛡️ badge in the channel header shows when relay mode is active. If the admin turns it off, members are told that their IP is visible again.
+
+Rooms exist only while somebody is in them, so reloading a page that's alone in a room re-creates it. The tab remembers the room's password and relay mode (`sessionStorage`, until you leave the server or close the tab) so it comes back the same way. A relay room opened from a password-protected room gets the same password.
 
 ### When the network blocks connections
 
@@ -98,7 +101,7 @@ Links that were connected before and then drop don't trigger the warning (those 
 | Threat | Protection |
 |--------|------------|
 | Other websites using this server's signaling / TURN relay | WebSocket `Origin` must match the page's host (or `ALLOWED_ORIGINS`) |
-| TURN relay used as a free proxy | Credentials only after joining a server and only valid for `TURN_TTL` (6 h, clients refresh automatically); coturn: no TCP relay, per-user allocation quota, per-session bandwidth cap, no relaying into private networks |
+| TURN relay used as a free proxy | Credentials only after joining a server and only valid for `TURN_TTL` (6 h, clients refresh automatically); coturn: no TCP relay, per-user allocation quota, per-session bandwidth cap, no relaying into private networks, including IPv4-mapped IPv6 addresses (keep coturn at 4.14 or newer) |
 | Password brute force / CPU exhaustion | scrypt runs off the event loop; `PASSWORD_FAILS_PER_IP` wrong passwords per 10 min, then the IP is locked out |
 | Connection flooding / squatting | Concurrent connections per IP, new connections per IP per minute, sockets that don't join within 30 s are closed |
 | Message floods / bandwidth amplification | Per-socket byte budget (512 KB burst, 64 KB/s), message budgets, and tight per-type limits for broadcasts (chat, avatar, rename, file announcements, admin actions); avatars ≤ 24 KB, SDP ≤ 32 KB |

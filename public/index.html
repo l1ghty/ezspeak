@@ -39,6 +39,10 @@
           <label for="password-input-landing">Password <span class="optional">(optional)</span></label>
           <input id="password-input-landing" type="password" placeholder="Set or enter password" maxlength="32">
         </div>
+        <label class="check-row" for="relay-create-check">
+          <input id="relay-create-check" type="checkbox" data-relay="{{RELAY_STATE}}"> 🛡️ Relay room (hide everyone's IP)
+        </label>
+        <p id="relay-create-hint" class="settings-hint"></p>
         <button type="submit" class="btn-primary">Join / Create Server</button>
       </form>
       <button id="recent-btn-landing" class="btn-recent">🕐 Recent Servers</button>

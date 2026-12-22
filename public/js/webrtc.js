@@ -60,6 +60,7 @@ function reportConnectivityProblem(peerId, meta, reason) {
 
 let rtcIceServers = (typeof RTC_CONFIG !== 'undefined' && RTC_CONFIG.iceServers) || [];
 let rtcForceRelay = false;            // set by server (room relay-only or FORCE_RELAY)
+let rtcRelayRequested = false;        // this user asked for a relay room
 let _onRelayUnavailable = null;
 
 function onRelayUnavailable(fn) { _onRelayUnavailable = fn; }
@@ -69,7 +70,7 @@ function localRelayPreference() {
 }
 
 function isRelayOnly() {
-  return rtcForceRelay || localRelayPreference();
+  return rtcForceRelay || rtcRelayRequested || localRelayPreference();
 }
 
 function canUseRelay() {
@@ -78,10 +79,11 @@ function canUseRelay() {
 
 // Update ICE servers / room policy. When the effective relay mode changes,
 // all connections are rebuilt so no old (direct) path keeps being used.
-function setRtcPolicy({ iceServers, forceRelay } = {}) {
+function setRtcPolicy({ iceServers, forceRelay, relayRequested } = {}) {
   const before = isRelayOnly();
   if (Array.isArray(iceServers)) rtcIceServers = iceServers;
   if (typeof forceRelay === 'boolean') rtcForceRelay = forceRelay;
+  if (typeof relayRequested === 'boolean') rtcRelayRequested = relayRequested;
   if (before !== isRelayOnly()) rebuildAllPeers();
 }
 

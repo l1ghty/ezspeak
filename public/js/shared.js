@@ -103,6 +103,12 @@
     return String(myId) < String(peerId);
   }
 
+  // Safe for element content and for quoted attribute values.
+  function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g,
+      c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
   // ── Misc ────────────────────────────────────────────────────────────────
 
   // Exponential slider curve for perceptually natural volume control.
@@ -135,7 +141,7 @@
   }
 
   return {
-    relayRoomName,
+    relayRoomName, escapeHtml,
     candidateType, isRelayCandidate, sanitizeCandidate, stripNonRelayFromSdp,
     hasTurnServer, buildRtcConfig,
     newConnId, decideOffer, isPreferredInitiator,

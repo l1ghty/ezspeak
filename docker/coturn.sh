@@ -14,7 +14,7 @@ set -- \
   --user-quota="${TURN_USER_QUOTA:-30}" \
   --max-bps="${TURN_MAX_BPS:-500000}" \
   --stale-nonce=600 \
-  --no-cli --no-tls --no-dtls --no-multicast-peers \
+  --no-tls --no-dtls --no-multicast-peers \
   --no-tcp-relay --no-software-attribute
 
 # Public IP when the host is behind NAT ("auto" asks a public service).
@@ -31,7 +31,8 @@ case "${TURN_ALLOW_LAN:-false}" in
   *)
     for r in 0.0.0.0-0.255.255.255 10.0.0.0-10.255.255.255 100.64.0.0-100.127.255.255 \
              127.0.0.0-127.255.255.255 169.254.0.0-169.254.255.255 172.16.0.0-172.31.255.255 \
-             192.168.0.0-192.168.255.255 ::1 fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
+             192.168.0.0-192.168.255.255 ::1 ::ffff:0.0.0.0-::ffff:255.255.255.255 \
+             fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
              fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff; do
       set -- "$@" --denied-peer-ip="$r"
     done ;;

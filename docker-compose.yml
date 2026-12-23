@@ -77,10 +77,9 @@ services:
       init:
         condition: service_completed_successfully
     network_mode: host
-    entrypoint: ["sh", "/coturn.sh"]
+    entrypoint: ["sh", "/secrets/coturn.sh"]   # copied there by `init`
     volumes:
       - secrets:/secrets:ro
-      - ./docker/coturn.sh:/coturn.sh:ro
     restart: unless-stopped
     environment:
       <<: *turn-env

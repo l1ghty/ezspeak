@@ -41,6 +41,18 @@ test('init-secrets: generates once, keeps it, explicit TURN_SECRET overrides', (
   assert.equal(fs.statSync(path.join(dir, 'turn_secret')).mode & 0o777, 0o444, 'readable by coturn (nobody) and node');
 });
 
+test('coturn gets its launcher from the volume, not from a file mount', () => {
+  const dir = tmp();
+  initSecrets(dir);
+  initSecrets(dir);   // a redeploy replaces the read-only copy
+  const copy = path.join(dir, 'coturn.sh');
+  assert.equal(fs.readFileSync(copy, 'utf8'), fs.readFileSync(path.join(ROOT, 'docker/coturn.sh'), 'utf8'));
+  assert.equal(fs.statSync(copy).mode & 0o777, 0o444);
+  const compose = fs.readFileSync(path.join(ROOT, 'docker-compose.yml'), 'utf8');
+  assert.match(compose, /entrypoint: \["sh", "\/secrets\/coturn\.sh"\]/);
+  assert.doesNotMatch(compose, /^\s*- \.\//m, 'no bind mounts from the repository');
+});
+
 test('coturn.sh: secure defaults', () => {
   const { status, args } = coturnArgs();
   assert.equal(status, 0);

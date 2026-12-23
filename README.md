@@ -22,7 +22,7 @@ docker compose up -d --build
 
 No configuration is required:
 
-- An `init` step generates a random TURN secret on first start and stores it in the `secrets` volume. ezspeak (`TURN_SECRET_FILE`) and coturn read it from there, and it survives restarts and rebuilds.
+- An `init` step generates a random TURN secret on first start and stores it in the `secrets` volume. ezspeak (`TURN_SECRET_FILE`) and coturn read it from there, and it survives restarts and rebuilds. It also copies the coturn launcher (`docker/coturn.sh`) into that volume, so nothing is mounted from the repository (this matters on Coolify).
 - Clients get TURN URLs for the hostname they opened the page on (`turn:<host>:3478`, UDP and TCP), with short-lived credentials.
 - coturn refuses to relay into private networks (LAN, loopback, cloud metadata).
 
